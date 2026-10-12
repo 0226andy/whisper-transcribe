@@ -1,0 +1,28 @@
+# 執行環境（含硬編碼絕對路徑，需在本機重建）
+venv/
+
+# 個人化的 Claude Code 本機設定
+.claude/settings.local.json
+
+# macOS
+.DS_Store
+
+# 輸入音訊／影片（避免誤把錄音檔推上去）
+*.m4a
+*.mp4
+*.mov
+*.m4v
+*.qta
+*.mp3
+*.wav
+*.aac
+*.flac
+*.ogg
+
+# 轉錄輸出
+*.txt
+!requirements.txt
+*.srt
+*.vtt
+*.tsv
+*.json
