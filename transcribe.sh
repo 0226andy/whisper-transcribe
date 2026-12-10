@@ -77,8 +77,22 @@ esac
 # 影片／容器可能沒有音軌，先用 ffprobe 確認至少有一條 audio stream，
 # 沒有就停下來報錯（例如純畫面錄影的 .mp4）。
 if command -v ffprobe >/dev/null 2>&1; then
-    HAS_AUDIO="$(ffprobe -v error -select_streams a -show_entries stream=index \
-                 -of csv=p=0 "$INPUT_ABS" 2>/dev/null | head -1)"
+    # 刻意不寫成 $(ffprobe ... 2>/dev/null | head -1)：在 set -e + pipefail 下，
+    # ffprobe 一旦 crash（例如 Homebrew 升級相依庫後出現 dyld「Library not loaded」），
+    # 腳本會在此處無聲退出。改為先保留 stderr、明確檢查 exit code 再報錯。
+    PROBE_ERR="$(mktemp -t transcribe-ffprobe)"
+    trap 'rm -f "$PROBE_ERR"' EXIT
+    if ! PROBE_OUT="$(ffprobe -v error -select_streams a -show_entries stream=index \
+                      -of csv=p=0 "$INPUT_ABS" 2>"$PROBE_ERR")"; then
+        echo "錯誤：ffprobe 執行失敗，無法讀取「${INPUT_BASE}」。ffprobe 訊息：" >&2
+        sed 's/^/      /' "$PROBE_ERR" >&2
+        if grep -q "Library not loaded" "$PROBE_ERR"; then
+            echo "      → Homebrew 的 ffmpeg 相依庫已更新但 ffmpeg 未重新連結，請執行：" >&2
+            echo "        brew upgrade ffmpeg   （或 brew reinstall ffmpeg）" >&2
+        fi
+        exit 1
+    fi
+    HAS_AUDIO="${PROBE_OUT%%$'\n'*}"          # 只需第一行
     if [[ -z "$HAS_AUDIO" ]]; then
         echo "錯誤：檔案「${INPUT_BASE}」中找不到音軌，無法轉錄。" >&2
         exit 1
